@@ -217,6 +217,7 @@ export default {
     channelYuque: 'Yuque',
     channelGitLab: 'GitLab',
     channelNextcloud: 'Nextcloud',
+    channelDocmost: 'Docmost',
     channelSeafile: 'Seafile',
     channelIma: 'Tencent IMA',
     channelUpload: 'Upload',
