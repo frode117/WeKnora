@@ -51,6 +51,9 @@ type syncRun struct {
 	h      datasource.StreamHandler
 	cur    cursor
 	spaces map[string]space
+	// assets is nil when the data source opts out of image syncing; the
+	// receiver methods handle a nil inliner by returning the body unchanged.
+	assets *assetInliner
 
 	seen    map[string]bool
 	scanned int
@@ -75,9 +78,13 @@ func (c *Connector) runSync(
 	if err != nil {
 		return nil, err
 	}
+	cl := newClient(cfg)
 	r := &syncRun{
-		ctx: ctx, client: newClient(cfg), cfg: cfg, h: h, cur: cur,
+		ctx: ctx, client: cl, cfg: cfg, h: h, cur: cur,
 		seen: make(map[string]bool), unsaved: 1,
+	}
+	if cfg.inlineImages {
+		r.assets = newAssetInliner(cl, cfg.maxInlineImageBytes)
 	}
 	defer r.client.http.CloseIdleConnections()
 
@@ -500,11 +507,23 @@ func (r *syncRun) emitDeleted(spaceID, pageID, title string) error {
 	return nil
 }
 
-// renderContent obtains the page body in Markdown. The default path asks Docmost
+// renderContent obtains the page body in Markdown and, unless the data source
+// opted out, replaces private attachment images with inline data URIs so the
+// downstream pipeline can store and describe them. Inlining is best-effort: a
+// failed image keeps its original src and never fails the page.
+func (r *syncRun) renderContent(pageID string) (string, error) {
+	body, err := r.fetchContent(pageID)
+	if err != nil {
+		return "", err
+	}
+	return r.assets.inline(r.ctx, body), nil
+}
+
+// fetchContent obtains the page body in Markdown. The default path asks Docmost
 // to render Markdown itself, which needs no export permission and writes no
 // export audit entry; a build that ignores the format parameter returns
 // ProseMirror JSON, which is converted locally.
-func (r *syncRun) renderContent(pageID string) (string, error) {
+func (r *syncRun) fetchContent(pageID string) (string, error) {
 	switch r.cfg.parseMode {
 	case parseModeExport:
 		body, err := r.client.exportPage(r.ctx, pageID)

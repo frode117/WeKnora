@@ -31,6 +31,11 @@ const (
 	maxPaginationRounds = 10000
 	maxRetries          = 3
 	userAgent           = "WeKnora-Docmost-Connector/1.0"
+
+	// maxImageBytes bounds one attachment download. It matches the downstream
+	// docparser cap (maxRemoteImageSize): a larger data URI is skipped there and
+	// would leave a raw base64 blob in the stored Markdown forever.
+	maxImageBytes = 10 << 20
 )
 
 // httpError exposes only the operation and status. Response bodies can contain
@@ -315,6 +320,138 @@ func (c *client) callJSON(ctx context.Context, op, path string, payload, out any
 		return invalidResponse()
 	}
 	return nil
+}
+
+// sameOrigin reports whether u targets the configured Docmost deployment.
+func (c *client) sameOrigin(u *url.URL) bool {
+	if u == nil {
+		return false
+	}
+	return strings.EqualFold(u.Scheme, c.base.Scheme) && strings.EqualFold(u.Host, c.base.Host)
+}
+
+// withinBaseScope additionally requires the path to stay below the configured
+// base path, so a redirect cannot replay the bearer token against another app
+// served by the same host (for example /wiki → /other-app).
+func (c *client) withinBaseScope(u *url.URL) bool {
+	if !c.sameOrigin(u) {
+		return false
+	}
+	basePath := strings.TrimRight(c.base.Path, "/")
+	if basePath == "" {
+		return true
+	}
+	return u.Path == basePath || strings.HasPrefix(u.Path, basePath+"/")
+}
+
+// downloadImage fetches one Docmost attachment with the connector credentials.
+// The body is capped and must really be an image: an HTML login or error page
+// that answers 200 is rejected instead of being inlined as a picture. It is a
+// best-effort call whose failures never fail the page.
+func (c *client) downloadImage(ctx context.Context, fileID, fileName string) ([]byte, string, error) {
+	path := "/api/files/" + fileID + "/" + fileName
+	relogged := false
+	for attempt := 0; ; attempt++ {
+		token, err := c.authToken(ctx)
+		if err != nil {
+			return nil, "", err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint(path), nil)
+		if err != nil {
+			return nil, "", invalidResponse()
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		if c.cfg.apiKey == "" {
+			// Docmost serves attachments to the same session that reads pages.
+			// Builds whose guard prefers the cookie over the header would reject
+			// a header-only request, so the session token rides both ways; an
+			// API key is not a session and must never be sent as a cookie.
+			req.AddCookie(&http.Cookie{Name: "authToken", Value: token})
+		}
+		req.Header.Set("Accept", "image/*,*/*;q=0.8")
+		req.Header.Set("User-Agent", userAgent)
+
+		resp, err := c.http.Do(req)
+		if err != nil {
+			if attempt < maxRetries && ctx.Err() == nil && !errors.Is(err, utils.ErrSSRFRedirectBlocked) {
+				if serr := sleepCtx(ctx, backoff(attempt)); serr != nil {
+					return nil, "", serr
+				}
+				continue
+			}
+			return nil, "", c.networkError(ctx, "image", err)
+		}
+		if resp.StatusCode == http.StatusUnauthorized && !relogged && c.cfg.apiKey == "" {
+			// The session may have expired mid-sync; re-authenticate once.
+			_ = resp.Body.Close()
+			relogged = true
+			c.invalidateToken()
+			continue
+		}
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			_ = resp.Body.Close()
+			if attempt < maxRetries {
+				delay := retryAfter(resp.Header, attempt)
+				if delay > 60*time.Second {
+					return nil, "", &httpError{op: "image", status: resp.StatusCode}
+				}
+				if serr := sleepCtx(ctx, delay); serr != nil {
+					return nil, "", serr
+				}
+				continue
+			}
+			return nil, "", &httpError{op: "image", status: resp.StatusCode}
+		}
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			_ = resp.Body.Close()
+			return nil, "", &httpError{op: "image", status: resp.StatusCode}
+		}
+
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))
+		contentType := resp.Header.Get("Content-Type")
+		final := resp.Request
+		_ = resp.Body.Close()
+		if readErr != nil {
+			if ctx.Err() != nil {
+				return nil, "", ctx.Err()
+			}
+			return nil, "", invalidResponse()
+		}
+		if final != nil && !c.withinBaseScope(final.URL) {
+			return nil, "", errImageRedirect
+		}
+		if int64(len(body)) > maxImageBytes {
+			return nil, "", errImageTooLarge
+		}
+		mime, ok := imageMime(contentType, body)
+		if !ok {
+			return nil, "", errImageNotImage
+		}
+		return body, mime, nil
+	}
+}
+
+// imageMime normalizes a response Content-Type to an image MIME type. An empty
+// or generic binary type falls back to content sniffing; any explicit non-image
+// type is rejected so an HTML error page is never stored as an image.
+func imageMime(header string, body []byte) (string, bool) {
+	ct := strings.ToLower(strings.TrimSpace(header))
+	if i := strings.Index(ct, ";"); i >= 0 {
+		ct = strings.TrimSpace(ct[:i])
+	}
+	switch ct {
+	case "", "application/octet-stream", "binary/octet-stream", "application/binary":
+		sniffed := strings.ToLower(strings.TrimSpace(strings.Split(http.DetectContentType(body), ";")[0]))
+		if strings.HasPrefix(sniffed, "image/") {
+			return sniffed, true
+		}
+		return "", false
+	default:
+		if strings.HasPrefix(ct, "image/") {
+			return ct, true
+		}
+		return "", false
+	}
 }
 
 func (c *client) listSpaces(ctx context.Context, includeArchived bool) ([]space, error) {

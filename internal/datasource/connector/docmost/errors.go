@@ -16,6 +16,14 @@ var (
 	errMFARequired     = errors.New("docmost account requires MFA and cannot be used by the connector")
 	errTrashForbidden  = errors.New("docmost account cannot list trashed pages")
 	errRecentTooWide   = errors.New("docmost change window is larger than the incremental budget")
+
+	// Image download failures never fail a page: the occurrence keeps its
+	// original Markdown src, so a transient image problem cannot change the
+	// page fingerprint and force a needless re-embedding.
+	errImageTooLarge = errors.New("docmost image exceeds the size limit")
+	errImageNotImage = errors.New("docmost attachment is not an image")
+	errImagePageFull = errors.New("docmost page image budget exhausted")
+	errImageRedirect = errors.New("docmost image redirect left the configured base URL")
 )
 
 // Stable, translatable reason codes stored on failed items. Raw status codes and

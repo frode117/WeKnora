@@ -674,6 +674,8 @@ export default {
       folderModeTree: '完整頁面路徑',
       includeArchived: '包含已封存空間',
       includeArchivedHint: '預設略過已封存空間；開啟後其頁面也會同步。',
+      inlineImages: '同步頁面圖片',
+      inlineImagesHint: '開啟後下載頁面中的圖片並內嵌到正文，問答時可用圖；關閉則只同步文字。',
     },
     seafile: {
       baseUrl: 'Seafile 地址',
