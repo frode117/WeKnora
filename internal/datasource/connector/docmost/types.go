@@ -7,6 +7,7 @@
 package docmost
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -303,15 +304,22 @@ func (p page) updated() time.Time { return parseDocmostTime(p.UpdatedAt) }
 
 func (p page) created() time.Time { return parseDocmostTime(p.CreatedAt) }
 
-// markdownContent returns the page body when the server rendered it as Markdown
-// (pages/info with format=markdown). Older Docmost builds ignore the format
-// parameter and return ProseMirror JSON instead, hence the type check.
-func (p page) markdownContent() (string, bool) {
-	var s string
-	if err := json.Unmarshal(p.Content, &s); err == nil && strings.TrimSpace(s) != "" {
-		return s, true
+// markdownString reports the page body when the server answered with a Markdown
+// string. An empty string is a real answer — a container page that only holds a
+// child-page index renders to nothing — and must not be mistaken for a missing
+// body: falling through to the ProseMirror parser on the raw JSON string is what
+// turned every such page into a bogus "unexpected response" failure.
+// Older Docmost builds ignore the format parameter and return ProseMirror JSON,
+// which stays unclaimed here.
+func (p page) markdownString() (string, bool) {
+	if len(bytes.TrimSpace(p.Content)) == 0 {
+		return "", false
 	}
-	return "", false
+	var s string
+	if err := json.Unmarshal(p.Content, &s); err != nil {
+		return "", false
+	}
+	return s, true
 }
 
 // docmostTimeLayouts covers RFC3339 with and without fractional seconds. A

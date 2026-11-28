@@ -148,6 +148,24 @@ func RecordUnchangedItem(h StreamHandler) {
 	}
 }
 
+// EmptyPageRecorder is an optional StreamHandler capability implemented by the
+// service's streaming handler. Connectors that deliberately skip a source item
+// because it has no indexable body (a wiki container page that only lists its
+// children, for example) report it here: the item is not a failure, but the run
+// total and the skipped count must still explain where it went.
+type EmptyPageRecorder interface {
+	RecordEmptyPage()
+}
+
+// RecordEmptyPage notifies h that one in-scope item was skipped because the
+// source has no indexable body for it. No-op when h does not implement
+// EmptyPageRecorder.
+func RecordEmptyPage(h StreamHandler) {
+	if r, ok := h.(EmptyPageRecorder); ok {
+		r.RecordEmptyPage()
+	}
+}
+
 // FullSyncWithCursor is optional. The batch sync path uses it for ForceFull and
 // sync_mode=full so a connector can re-fetch every document while still
 // reconciling deletions against the previous cursor. Connectors that omit it

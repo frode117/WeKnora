@@ -224,12 +224,19 @@ type fakeDocmost struct {
 	pages   map[string]page
 	spaces  []space
 	loginAt int
+	// emptyMarkdown makes format=markdown answer with "", which is what a
+	// container page renders to. jsonDocs overrides the ProseMirror body the
+	// connector re-reads when (and only when) the Markdown came back empty.
+	emptyMarkdown map[string]bool
+	jsonDocs      map[string]json.RawMessage
 }
 
 func newFakeDocmost(t *testing.T) *fakeDocmost {
 	t.Helper()
 	allowTestServer(t)
 	f := &fakeDocmost{
+		emptyMarkdown: map[string]bool{},
+		jsonDocs:      map[string]json.RawMessage{},
 		spaces: []space{{ID: "space-1", Name: "Docs", Slug: "docs", Status: "active",
 			UpdatedAt: "2026-01-02T03:04:05.000Z"}},
 		pages: map[string]page{
@@ -284,14 +291,31 @@ func newFakeDocmost(t *testing.T) *fakeDocmost {
 			write(w, map[string]any{"message": "not found"})
 			return
 		}
-		if payload.Format != "markdown" {
-			t.Errorf("pageInfo() must ask for markdown, got %q", payload.Format)
+		var content any
+		switch payload.Format {
+		case "markdown":
+			content = "# " + target.Title + "\n\nbody of " + target.ID + "\n"
+			if f.emptyMarkdown[target.ID] {
+				content = ""
+			}
+		case "json":
+			if doc, ok := f.jsonDocs[target.ID]; ok {
+				content = doc
+			} else {
+				content = map[string]any{"type": "doc", "content": []map[string]any{
+					{"type": "paragraph", "content": []map[string]any{
+						{"type": "text", "text": "body of " + target.ID},
+					}},
+				}}
+			}
+		default:
+			t.Errorf("pageInfo() asked for an unsupported format %q", payload.Format)
 		}
 		write(w, map[string]any{"data": map[string]any{
 			"id": target.ID, "slugId": target.SlugID, "title": target.Title,
 			"spaceId": target.SpaceID, "parentPageId": target.ParentPageID,
 			"createdAt": target.CreatedAt, "updatedAt": target.UpdatedAt,
-			"content":     "# " + target.Title + "\n\nbody of " + target.ID + "\n",
+			"content":     content,
 			"permissions": map[string]any{"canEdit": true, "hasRestriction": false},
 		}})
 	})
