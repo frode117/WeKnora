@@ -674,6 +674,8 @@ export default {
       folderModeTree: '完整页面路径',
       includeArchived: '包含已归档空间',
       includeArchivedHint: '默认跳过已归档空间；开启后其页面也会同步。',
+      inlineImages: '同步页面图片',
+      inlineImagesHint: '开启后下载页面中的图片并内联到正文，问答时可用图；关闭则只同步文字。',
     },
     seafile: {
       baseUrl: 'Seafile 地址',

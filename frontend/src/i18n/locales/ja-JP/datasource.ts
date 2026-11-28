@@ -419,6 +419,8 @@ export default {
       folderModeTree: 'ページのフルパス',
       includeArchived: 'アーカイブ済みスペースを含める',
       includeArchivedHint: '既定ではアーカイブ済みスペースを除外します。オンにするとそのページも同期します。',
+      inlineImages: 'ページ画像を同期',
+      inlineImagesHint: '各ページの画像をダウンロードして本文に埋め込み、回答で利用できるようにします。オフの場合はテキストのみ同期します。',
     },
     seafile: {
       baseUrl: 'Seafile URL',

@@ -47,6 +47,12 @@ type config struct {
 	parseMode       string
 	folderMode      string
 	includeArchived bool
+
+	// inlineImages downloads page attachments and inlines them as data URIs so
+	// the downstream pipeline can store and describe them. Off skips every
+	// attachment request, leaving the original Markdown src in place.
+	inlineImages        bool
+	maxInlineImageBytes int
 }
 
 func parseConfig(ds *types.DataSourceConfig) (config, error) {
@@ -87,7 +93,16 @@ func parseConfig(ds *types.DataSourceConfig) (config, error) {
 	if err != nil {
 		return config{}, fmt.Errorf("%w: folder_mode must be none, space or tree", datasource.ErrInvalidConfig)
 	}
-	archived, err := boolSetting(ds.Settings["include_archived"])
+	archived, err := boolSetting(ds.Settings["include_archived"], false, "include_archived")
+	if err != nil {
+		return config{}, err
+	}
+	inline, err := boolSetting(ds.Settings["inline_images"], true, "inline_images")
+	if err != nil {
+		return config{}, err
+	}
+	maxBytes, err := intSetting(ds.Settings["max_inline_image_bytes"], maxImageBytes, "max_inline_image_bytes",
+		64<<10, maxImageBytes)
 	if err != nil {
 		return config{}, err
 	}
@@ -95,6 +110,7 @@ func parseConfig(ds *types.DataSourceConfig) (config, error) {
 	return config{
 		baseURL: base, email: email, password: password, apiKey: apiKey,
 		parseMode: mode, folderMode: folders, includeArchived: archived,
+		inlineImages: inline, maxInlineImageBytes: maxBytes,
 	}, nil
 }
 
@@ -125,25 +141,55 @@ func enumSetting(value any, fallback string, allowed ...string) (string, error) 
 	return "", fmt.Errorf("%w: unsupported value %q", datasource.ErrInvalidConfig, s)
 }
 
-func boolSetting(value any) (bool, error) {
+func boolSetting(value any, fallback bool, key string) (bool, error) {
 	switch v := value.(type) {
 	case nil:
-		return false, nil
+		return fallback, nil
 	case bool:
 		return v, nil
 	case string:
 		trimmed := strings.TrimSpace(strings.ToLower(v))
 		if trimmed == "" {
-			return false, nil
+			return fallback, nil
 		}
 		parsed, err := strconv.ParseBool(trimmed)
 		if err != nil {
-			return false, fmt.Errorf("%w: include_archived must be a boolean", datasource.ErrInvalidConfig)
+			return false, fmt.Errorf("%w: %s must be a boolean", datasource.ErrInvalidConfig, key)
 		}
 		return parsed, nil
 	default:
-		return false, fmt.Errorf("%w: include_archived must be a boolean", datasource.ErrInvalidConfig)
+		return false, fmt.Errorf("%w: %s must be a boolean", datasource.ErrInvalidConfig, key)
 	}
+}
+
+// intSetting accepts a JSON number or a numeric string and clamps nothing: an
+// out-of-range value is rejected so a typo never silently changes behaviour.
+func intSetting(value any, fallback int, key string, min, max int) (int, error) {
+	var parsed int
+	switch v := value.(type) {
+	case nil:
+		return fallback, nil
+	case int:
+		parsed = v
+	case float64:
+		parsed = int(v)
+	case string:
+		trimmed := strings.TrimSpace(v)
+		if trimmed == "" {
+			return fallback, nil
+		}
+		n, err := strconv.Atoi(trimmed)
+		if err != nil {
+			return 0, fmt.Errorf("%w: %s must be an integer", datasource.ErrInvalidConfig, key)
+		}
+		parsed = n
+	default:
+		return 0, fmt.Errorf("%w: %s must be an integer", datasource.ErrInvalidConfig, key)
+	}
+	if parsed < min || parsed > max {
+		return 0, fmt.Errorf("%w: %s must be between %d and %d", datasource.ErrInvalidConfig, key, min, max)
+	}
+	return parsed, nil
 }
 
 // normalizeBaseURL accepts the workspace root URL, optionally below a deployment

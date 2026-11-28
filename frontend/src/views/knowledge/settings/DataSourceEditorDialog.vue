@@ -269,6 +269,16 @@ const docmostIncludeArchived = computed({
   },
 })
 
+// Images are synced by default; only an explicit "false" turns them off, so a
+// data source created before this control existed keeps the connector default
+// instead of rendering as switched off.
+const docmostInlineImages = computed({
+  get: () => form.value.config.settings?.inline_images !== false,
+  set: (on: boolean) => {
+    form.value.config.settings = { ...form.value.config.settings, inline_images: on }
+  },
+})
+
 // Step 2: Resources
 const resources = ref<Resource[]>([])
 const loadingResources = ref(false)
@@ -2156,6 +2166,11 @@ const drawerConfirmText = computed(() => {
         <label class="form-label">{{ t('datasource.docmost.includeArchived') }}</label>
         <t-switch v-model="docmostIncludeArchived" />
         <p class="form-desc">{{ t('datasource.docmost.includeArchivedHint') }}</p>
+      </div>
+      <div class="form-item">
+        <label class="form-label">{{ t('datasource.docmost.inlineImages') }}</label>
+        <t-switch v-model="docmostInlineImages" />
+        <p class="form-desc">{{ t('datasource.docmost.inlineImagesHint') }}</p>
       </div>
     </section>
 

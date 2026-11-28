@@ -674,6 +674,8 @@ export default {
       folderModeTree: '전체 페이지 경로',
       includeArchived: '보관된 공간 포함',
       includeArchivedHint: '기본적으로 보관된 공간은 건너뜁니다. 켜면 해당 페이지도 동기화합니다.',
+      inlineImages: '페이지 이미지 동기화',
+      inlineImagesHint: '각 페이지의 이미지를 내려받아 본문에 포함하여 답변에 활용합니다. 끄면 텍스트만 동기화합니다.',
     },
     seafile: {
       baseUrl: 'Seafile URL',

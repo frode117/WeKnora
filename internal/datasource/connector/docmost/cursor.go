@@ -99,6 +99,11 @@ func (c cursor) toSyncCursor() *types.SyncCursor {
 }
 
 func (c *cursor) space(spaceID string) *spaceCursor {
+	if c.Spaces == nil {
+		// decodeCursor always initializes the map; a cursor built in code (or in
+		// a future caller) must not panic on the first space it touches.
+		c.Spaces = make(map[string]*spaceCursor)
+	}
 	sc, ok := c.Spaces[spaceID]
 	if !ok || sc == nil {
 		sc = &spaceCursor{Pages: make(map[string]pageRecord)}

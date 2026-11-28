@@ -419,6 +419,8 @@ export default {
       folderModeTree: 'Full page path',
       includeArchived: 'Include archived spaces',
       includeArchivedHint: 'Archived spaces are skipped by default; turning this on also syncs their pages.',
+      inlineImages: 'Sync page images',
+      inlineImagesHint: 'Download the images embedded in each page so answers can reference them. When off, only text is synced.',
     },
     seafile: {
       baseUrl: 'Seafile URL',
