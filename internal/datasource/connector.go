@@ -370,6 +370,14 @@ var ConnectorMetadataRegistry = map[string]ConnectorMetadata{
 		AuthType:     "password",
 		Capabilities: []string{"incremental", "hierarchical", "deletion_sync"},
 	},
+	types.ConnectorTypeDocmost: {
+		Type:         types.ConnectorTypeDocmost,
+		Name:         "Docmost",
+		Description:  "Sync wiki spaces and pages from a Docmost workspace as Markdown",
+		Priority:     15,
+		AuthType:     "password",
+		Capabilities: []string{"incremental", "deletion_sync"},
+	},
 }
 
 // ListAvailableConnectors returns all available connector metadata

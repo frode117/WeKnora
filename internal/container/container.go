@@ -66,6 +66,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/datasource"
 	confluenceConnector "github.com/Tencent/WeKnora/internal/datasource/connector/confluence"
 	dingtalkConnector "github.com/Tencent/WeKnora/internal/datasource/connector/dingtalk"
+	docmostConnector "github.com/Tencent/WeKnora/internal/datasource/connector/docmost"
 	"github.com/Tencent/WeKnora/internal/datasource/connector/feishu/core"
 	"github.com/Tencent/WeKnora/internal/datasource/connector/feishu/drive"
 	"github.com/Tencent/WeKnora/internal/datasource/connector/feishu/wiki"
@@ -2144,6 +2145,9 @@ func initConnectorRegistry() (*datasource.ConnectorRegistry, error) {
 	}
 	if err := registry.Register(nextcloudConnector.NewConnector()); err != nil {
 		errs = errors.Join(errs, fmt.Errorf("register nextcloud connector: %w", err))
+	}
+	if err := registry.Register(docmostConnector.NewConnector()); err != nil {
+		errs = errors.Join(errs, fmt.Errorf("register docmost connector: %w", err))
 	}
 
 	// Future connectors will be registered here:
