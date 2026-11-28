@@ -60,6 +60,9 @@ type syncRun struct {
 	unsaved int
 	changed int
 	deleted int
+	// emptyPages counts pages with no indexable body. They are skipped, not
+	// failed; the count is logged once per run instead of per page.
+	emptyPages int
 }
 
 func (c *Connector) runSync(
@@ -118,8 +121,8 @@ func (c *Connector) runSync(
 	if err := r.checkpoint(); err != nil {
 		return nil, err
 	}
-	logger.Infof(ctx, "[Docmost] sync finished full=%t changed=%d deleted=%d pages_listed=%d",
-		full, r.changed, r.deleted, r.scanned)
+	logger.Infof(ctx, "[Docmost] sync finished full=%t changed=%d deleted=%d pages_listed=%d pages_without_body=%d",
+		full, r.changed, r.deleted, r.scanned, r.emptyPages)
 	return r.cur.toSyncCursor(), nil
 }
 
@@ -311,6 +314,9 @@ func (r *syncRun) syncPage(sp space, p page, full bool) error {
 
 	content, err := r.renderContent(p.ID)
 	if err != nil {
+		if errors.Is(err, errEmptyPage) {
+			return r.skipEmptyPage(sp, p)
+		}
 		if fatal := r.fatal(err); fatal != nil {
 			return fatal
 		}
@@ -339,6 +345,31 @@ func (r *syncRun) syncPage(sp space, p page, full bool) error {
 	}
 	r.remember(sp, p, fingerprint)
 	r.changed++
+	return r.mutated()
+}
+
+// skipEmptyPage handles a page with no indexable body: a container page that
+// only lists its children, or a blank page. It is not a sync failure, so the
+// run stays green and the page is reported as skipped rather than failed.
+//
+// A page that used to have a body and now renders empty must not keep its stale
+// document in the knowledge base, so it is emitted as a deletion first. The
+// empty fingerprint is then recorded, which keeps incremental runs from
+// re-fetching the page while letting a later edit (new updatedAt) pick it up.
+func (r *syncRun) skipEmptyPage(sp space, p page) error {
+	sc := r.cur.space(sp.ID)
+	if rec, known := sc.record(p.ID); known && rec.Hash != "" {
+		if err := r.emitDeleted(sp.ID, p.ID, p.title()); err != nil {
+			if errors.Is(err, datasource.ErrItemIngestFailed) {
+				return r.markFailed(sp, p)
+			}
+			return err
+		}
+		sc.forget(p.ID)
+	}
+	datasource.RecordEmptyPage(r.h)
+	r.emptyPages++
+	r.remember(sp, p, pageFingerprint(p.title(), ""))
 	return r.mutated()
 }
 
@@ -546,10 +577,23 @@ func (r *syncRun) fetchContent(pageID string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if markdown, ok := info.markdownContent(); ok {
+		markdown, isMarkdown := info.markdownString()
+		if !isMarkdown {
+			return renderPageMarkdown(info.Content)
+		}
+		if strings.TrimSpace(markdown) != "" {
 			return ensureTrailingNewline(markdown), nil
 		}
-		return renderPageMarkdown(info.Content)
+		// The server serialized no Markdown. That is the normal answer for a
+		// container page that only holds a child-page index, but the serializer
+		// can also drop node types it does not understand, so re-read the
+		// ProseMirror body and render it locally. A body with no text at all
+		// still ends as errEmptyPage, which the sync records as a skip.
+		raw, jsonErr := r.client.pageInfo(r.ctx, pageID, "json")
+		if jsonErr != nil {
+			return "", jsonErr
+		}
+		return renderPageMarkdown(raw.Content)
 	}
 }
 

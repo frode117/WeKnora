@@ -28,6 +28,12 @@ func renderPageMarkdown(raw json.RawMessage) (string, error) {
 	if len(trimmed) == 0 || string(trimmed) == "null" {
 		return "", errEmptyPage
 	}
+	if trimmed[0] != '{' && trimmed[0] != '[' {
+		// A JSON string or scalar is not a ProseMirror document. An empty
+		// Markdown body arrives here as `""` when a caller forgot to claim it
+		// first: that is an empty page, not a malformed response.
+		return "", errEmptyPage
+	}
 	var doc pmNode
 	if trimmed[0] == '[' {
 		var blocks []pmNode
