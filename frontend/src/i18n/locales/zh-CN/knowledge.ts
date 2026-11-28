@@ -1497,6 +1497,7 @@ export default {
     channelYuque: '语雀',
     channelGitLab: 'GitLab',
     channelNextcloud: 'Nextcloud',
+    channelDocmost: 'Docmost',
     channelSeafile: 'Seafile',
     channelIma: '腾讯 IMA',
     channelUpload: '上传',

@@ -339,6 +339,34 @@ test('Nextcloud configuration, picker and sync errors are localized and survive 
   }
 })
 
+test('Docmost configuration, picker and sync errors are localized and survive pruning', () => {
+  // The picker texts and the sync error labels are addressed through template
+  // strings (`noResourcesDesc_${type}`, `syncError.${code}`), so a locale sweep
+  // that only follows literal `t('...')` calls would prune them.
+  const keys = [
+    'connector.docmost', 'connectorDesc.docmost',
+    'docmost.baseUrl', 'docmost.baseUrlHint', 'docmost.email', 'docmost.emailHint',
+    'docmost.password', 'docmost.apiKey', 'docmost.apiKeyHint', 'docmost.credentialsRequired',
+    'docmost.selectionRequired',
+    'docmost.parseMode', 'docmost.parseModeHint', 'docmost.parseModeMarkdown',
+    'docmost.parseModeExport', 'docmost.parseModeLocal',
+    'docmost.folderMode', 'docmost.folderModeHint', 'docmost.folderModeNone',
+    'docmost.folderModeSpace', 'docmost.folderModeTree',
+    'docmost.includeArchived', 'docmost.includeArchivedHint',
+    'noResourcesDesc_docmost', ...[1, 2, 3].map(step => `guideStep${step}_docmost`),
+    ...['auth_failed', 'permission_denied', 'not_found', 'rate_limited', 'server_error',
+      'page_too_large', 'invalid_response', 'empty_page', 'ssrf_blocked', 'fetch_failed',
+    ].map(code => `syncError.docmost_${code}`),
+  ].map(key => `datasource.${key}`)
+  keys.push('knowledgeBase.channelDocmost')
+  for (const key of keys) {
+    assert.ok(referencedKeys.has(key), `pruning would remove ${key}`)
+    for (const [locale, bundle] of Object.entries(LOCALE_BUNDLES)) {
+      assert.equal(typeof getLocaleValueAtPath(bundle, key), 'string', `${locale}: missing ${key}`)
+    }
+  }
+})
+
 test('DingTalk configuration and sync failures remain localized after pruning', () => {
   const keys = [
     'connector.dingtalk', 'connectorDesc.dingtalk',
