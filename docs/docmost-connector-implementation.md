@@ -1,8 +1,15 @@
-# WeKnora docmost connector 实现说明
+# Docmost Connector 实现说明
 
 > 读者：维护或扩展 docmost connector 的团队成员  
 > 范围：拉取型 datasource connector，从触发同步到写入知识库  
 > 说明：本文基于 CodeGraph 只读分析整理；推断项统一标“（推断，待验证）”，拟新增文件标“拟新增文件”，负向结论附搜索依据，其余不确定项见第 9、10 节。
+
+**文档分工**：本文负责**实现细节**（代码位置、调用链、字段映射、扩展方式、未验证项）。
+
+| 想了解 | 看 |
+| --- | --- |
+| 为什么这样设计、为什么不选 MCP、工时与追加项 | 《docmost-connector-design.md》 |
+| 怎么配置、同步会怎样表现、报错怎么办、上线验收 | 《docmost-connector-rollout.md》 |
 
 ## 1. 一页摘要
 
@@ -18,6 +25,7 @@ docmost connector 负责把 Docmost 的 Space/Page 拉取为 Markdown 文档，�
 |---|---|---|
 | 连接器契约 | `internal/datasource/connector.go:11` `Connector` | 基接口：`Type`/`Validate`/`ListResources`/`ResolveResourceAncestors`/`FetchAll`/`FetchIncremental` |
 | 可选能力 | `internal/datasource/connector.go:93` `StreamingConnector`、`:109` `FullStreamingConnector`、`:127` `ItemFailureIsolatingConnector` | 流式抓取、强制全量、单条失败隔离 |
+| 空条目上报 | `internal/datasource/connector.go:151` `EmptyPageRecorder`、`:163` `RecordEmptyPage` | handler 侧可选能力；`streamSyncHandler` 实现于 `datasource_service.go:1391`，空正文条目计入 `Total`/`Skipped` |
 | 注册表 | `internal/datasource/connector.go:184` `ConnectorRegistry`、`:196` `Register`、`:208` `Get` | 按 `DataSource.Type` 查找连接器 |
 | 类型常量 | `internal/types/datasource.go:47` `ConnectorTypeDocmost` | 注册键 `"docmost"` |
 | 注册入口 | `internal/container/container.go:2102` `initConnectorRegistry`、`:2149` `registry.Register(docmostConnector.NewConnector())` | 启动时注册 |
@@ -39,6 +47,7 @@ docmost connector 负责把 Docmost 的 Space/Page 拉取为 Markdown 文档，�
    - `parseConfig`（`types.go:59`）、`parseResourceIDs`（`types.go:233`）、`prepareCursor`（`cursor.go:80`）、`newClient`（`client.go:74`）、`listSpaces`（`client.go:457`）。
    - 每个 root：`syncSpaceFull`（`sync.go:213`）或 `syncSpaceIncremental`（`:227`）。
    - `walkSpace`（`:262`）→ `syncPage`（`:306`）→ `renderContent`（`:545`）→ `fetchContent`（`:557`）→ `assetInliner.inline`（`assets.go:75`）→ `pageItem`（`:625`）或 `failureItem`（`:607`）。
+   - **空正文/容器页分支**：`fetchContent` 返回 `errEmptyPage` 时走 `skipEmptyPage`（`sync.go:351`）而不是 `failureItem`；曾有正文的先 `emitDeleted`，随后 `datasource.RecordEmptyPage`（`:370`）上报、`emptyPages++`、以空正文指纹 `remember`，不推进水位。
 6. **删除对账**：每个 space 抓取完成后调用 `reconcileIncremental`（`sync.go:403-427`）：
    - `Pages` 为空：只更新 `LastReconcile` 并 `checkpoint`；
    - 可读 trash：`listTrashPageIDs` → `applyTrash`（`:432-468`），按 trash 列表逐页 `emitDeleted`、`forget`、`mutated`，不设比例阀；
