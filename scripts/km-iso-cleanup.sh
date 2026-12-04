@@ -4,6 +4,7 @@
 # tenant contains any user that is not a kmiso_ user.
 #
 # Usage: scripts/km-iso-cleanup.sh            # container WeKnora-postgres-dev
+#        USER_PREFIX=other_ scripts/km-iso-cleanup.sh   # default prefix: kmiso_
 #        PG_CONTAINER=name PG_USER=u PG_DB=d scripts/km-iso-cleanup.sh
 set -euo pipefail
 
@@ -11,9 +12,11 @@ C="${PG_CONTAINER:-WeKnora-postgres-dev}"
 U="${PG_USER:-postgres}"
 D="${PG_DB:-WeKnora}"
 
-docker exec -i "$C" psql -U "$U" -d "$D" -v ON_ERROR_STOP=1 <<'EOF'
+P="${USER_PREFIX:-kmiso_}"
+
+docker exec -i "$C" psql -U "$U" -d "$D" -v ON_ERROR_STOP=1 -v "prefix=^$P" <<'EOF'
 BEGIN;
-CREATE TEMP TABLE _u AS SELECT id, tenant_id FROM users WHERE username ~ '^kmiso_';
+CREATE TEMP TABLE _u AS SELECT id, tenant_id FROM users WHERE username ~ :'prefix';
 CREATE TEMP TABLE _t AS SELECT DISTINCT tenant_id AS id FROM _u WHERE tenant_id <> 0;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM users WHERE tenant_id IN (SELECT id FROM _t) AND id NOT IN (SELECT id FROM _u)) THEN
@@ -50,7 +53,7 @@ DO $$ DECLARE r record; n bigint; BEGIN
 END $$;
 DELETE FROM users WHERE id IN (SELECT id FROM _u);
 DELETE FROM tenants WHERE id IN (SELECT id FROM _t);
-SELECT 'remaining kmiso users', count(*) FROM users WHERE username ~ '^kmiso_';
+SELECT 'remaining users', count(*) FROM users WHERE username ~ :'prefix';
 COMMIT;
 EOF
 
