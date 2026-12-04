@@ -29,8 +29,8 @@ docmost connector 负责把 Docmost 的 Space/Page 拉取为 Markdown 文档，�
 | 注册表 | `internal/datasource/connector.go:184` `ConnectorRegistry`、`:196` `Register`、`:208` `Get` | 按 `DataSource.Type` 查找连接器 |
 | 类型常量 | `internal/types/datasource.go:47` `ConnectorTypeDocmost` | 注册键 `"docmost"` |
 | 注册入口 | `internal/container/container.go:2102` `initConnectorRegistry`、`:2149` `registry.Register(docmostConnector.NewConnector())` | 启动时注册 |
-| docmost 实现 | `internal/datasource/connector/docmost/connector.go:14-16` | 编译期断言实现 `Connector`、`FullStreamingConnector`、`ItemFailureIsolatingConnector` |
-| 状态 | `internal/datasource/connector/docmost/connector.go:20` `Connector` | 空结构体，不保存凭据或游标；依据：`connector.go:19-20` 注释与字段 |
+| docmost 实现 | `internal/ext/km/connector/docmost/connector.go:14-16` | 编译期断言实现 `Connector`、`FullStreamingConnector`、`ItemFailureIsolatingConnector` |
+| 状态 | `internal/ext/km/connector/docmost/connector.go:20` `Connector` | 空结构体，不保存凭据或游标；依据：`connector.go:19-20` 注释与字段 |
 | 消费方 | `internal/application/service/datasource_service.go:738` `connectorRegistry.Get(ds.Type)` | `ProcessSync` 按类型取连接器 |
 
 ## 3. 调用链
@@ -55,7 +55,7 @@ docmost connector 负责把 Docmost 的 Space/Page 拉取为 Markdown 文档，�
    - 超过 24h：`reconcileByIDWalk`（`:470-482`）→ `walkSpace(sp,false)` 只收 ID → `reconcileWith`（`:487-524`）；
    - `reconcileWith` 在 complete 为空时跳过；缺失 `>=5` 且 `>20%` 时告警并跳过（条件行 `:507`）；否则逐页 `emitDeleted`（`:526-539`）。
 7. **逐条写入与 Emit 失败**：`h.Emit` 绑定 `streamSyncHandler.Emit`（`datasource_service.go:1399-1433`）→ `applyFetchedItem`（`:1090`）→ `ingestItem`（`:1831`）→ `bytesToFileHeader`（`:2086`）→ `CreateKnowledgeFromFile`（`knowledge_create.go:27`）。
-   - `RetryOnFailure` 且 `Failed` 增加 → 设 `ingestErr`。**已搜索确认，docmost 包内无设置点**：`rg -n "RetryOnFailure" internal/datasource/connector/docmost` 无命中；`pageItem`（`sync.go:625-649`）与 `failureItem`（`:607-623`）均未设置，因此该分支对 docmost 不触发。
+   - `RetryOnFailure` 且 `Failed` 增加 → 设 `ingestErr`。**已搜索确认，docmost 包内无设置点**：`rg -n "RetryOnFailure" internal/ext/km/connector/docmost` 无命中；`pageItem`（`sync.go:625-649`）与 `failureItem`（`:607-623`）均未设置，因此该分支对 docmost 不触发。
    - 非阻塞错误或 `ErrInvalidFileType` → 计数后返回 nil；
    - `isolateItemFailures=true` 且非全局错误 → 连续失败计数；`<10` 返回 `ErrItemIngestFailed`，`syncPage` 捕获后 `markFailed`（`sync.go:323-329/340-345`）；
    - 达到 10 次或全局错误 → 设 `ingestErr`，不发布最终游标；`Checkpoint`（`:1438`）在 `ingestErr != nil` 时直接返回错误（`:1439-1441`）。
@@ -151,7 +151,7 @@ sequenceDiagram
 | `page.slugId` | `page.SlugID` | `FetchedItem.URL`；`Metadata["docmost_slug_id"]` | `pageURL`（`sync.go:651`）的 `:659`；`pageItem`（`:625`）的 `:641` |
 | `page.parentPageId` | `page.ParentPageID` | `Metadata["docmost_parent_id"]`；`pageRecord.Parent`；目录路径 | `pageItem`（`sync.go:625`）的 `:642`；`cursor.remember` `cursor.go:126`；`ancestorTitles`（`:677`）的 `:677-691` |
 | `page.title` | `page.title()` `types.go:296` | `FetchedItem.Title`；**`Knowledge.Title` 实际取 `FileName`** | `pageItem`（`sync.go:625`）的 `:628`；`ingestItem`（`:1831`）的 `:1936`；`createKnowledgeFromFile`（`knowledge_create.go:36`）的 `Knowledge` 字面量 `:179-197`，字段 `:184-185` |
-| `page.content`（Markdown/ProseMirror） | `page.markdownString()` `types.go:314`；`renderPageMarkdown`（`internal/datasource/connector/docmost/markdown.go:26`） | `FetchedItem.Content` → 上传文件 → `Knowledge.FilePath/FileSize/FileHash` | `fetchContent`（`sync.go:557`）的 `:557-597`；`renderContent`（`:545`）；`pageItem`（`:625`）的 `:629`；`ingestItem`（`:1831`）的 `:1932-1936`；`createKnowledgeFromFile`（`knowledge_create.go:36`）的 `:98`、`:186-214` |
+| `page.content`（Markdown/ProseMirror） | `page.markdownString()` `types.go:314`；`renderPageMarkdown`（`internal/ext/km/connector/docmost/markdown.go:26`） | `FetchedItem.Content` → 上传文件 → `Knowledge.FilePath/FileSize/FileHash` | `fetchContent`（`sync.go:557`）的 `:557-597`；`renderContent`（`:545`）；`pageItem`（`:625`）的 `:629`；`ingestItem`（`:1831`）的 `:1932-1936`；`createKnowledgeFromFile`（`knowledge_create.go:36`）的 `:98`、`:186-214` |
 | 无（docmost 不设置） | `FetchedItem.CreatedAt` 保持零值 | `Knowledge.Metadata["source_created_at"]` 由 connector metadata 写入 | `pageItem`（`sync.go:625`）的 `:633` 只设 `UpdatedAt`、`:645` 写 metadata；`types/datasource.go:339-340`；`ingestItem`（`:1831`）的 `:1864-1875` |
 | `page.Space.Slug`（嵌套） | `page.Space` `types.go:286` | `FetchedItem.URL` 的 slug 段 | `sync.go:651-660` `pageURL`：`p.Space != nil && p.Space.Slug != ""` 时覆盖 `sp.Slug`；slug 或 `p.SlugID` 为空则 URL 为空（API 是否实际返回 `space.slug` 待验证，见 10.1） |
 | `settings.folder_mode` | `config.folderMode` | `FetchedItem.FileName` → `Knowledge.FileName` / `Knowledge.FolderPath` | `fileName`（`sync.go:662`）的 `:662-672`：`space` 加 space 名，`tree` 加祖先标题，默认仅文件名；`createKnowledgeFromFile`（`knowledge_create.go:36`）的 `:49-56` 拆分 `customFileName`，`:184-187` 写入 `FolderPath`/`FileName` |
@@ -256,22 +256,22 @@ sequenceDiagram
 
 | 文件 | 代表测试 | 覆盖 |
 |---|---|---|
-| `internal/datasource/connector/docmost/docmost_test.go` | `TestParseConfig` `:37`、`TestParseResourceIDs` `:94`、`TestRenderPageMarkdown` `:110`、`TestCursorRoundTrip` `:152`、`TestFullSyncEmitsPagesAndDeletesTrashedPages` `:341`、`TestValidateRejectsBadCredentials` `:404` | 配置、游标、全量/增量、删除 |
-| `internal/datasource/connector/docmost/assets_test.go` | `TestInlineImagesRewritesAttachments` `:99`、`TestInlineImagesRetriesExpiredSession` `:182`、`TestImageMime` `:214` 等 7 个 | 图片内联、401 重登、MIME |
-| `internal/datasource/connector/docmost/body_test.go` | `TestMarkdownStringClaimsEmptyBody` `:13`、`TestBodylessPageDeletesItsStaleDocument` `:87` 等 6 个 | 正文形态、空页删除 |
+| `internal/ext/km/connector/docmost/docmost_test.go` | `TestParseConfig` `:37`、`TestParseResourceIDs` `:94`、`TestRenderPageMarkdown` `:110`、`TestCursorRoundTrip` `:152`、`TestFullSyncEmitsPagesAndDeletesTrashedPages` `:341`、`TestValidateRejectsBadCredentials` `:404` | 配置、游标、全量/增量、删除 |
+| `internal/ext/km/connector/docmost/assets_test.go` | `TestInlineImagesRewritesAttachments` `:99`、`TestInlineImagesRetriesExpiredSession` `:182`、`TestImageMime` `:214` 等 7 个 | 图片内联、401 重登、MIME |
+| `internal/ext/km/connector/docmost/body_test.go` | `TestMarkdownStringClaimsEmptyBody` `:13`、`TestBodylessPageDeletesItsStaleDocument` `:87` 等 6 个 | 正文形态、空页删除 |
 
 Mock：`allowTestServer` `docmost_test.go:19`、`testConfig` `:27`、`fakeDocmost` `:221`、`fakeAttachmentServer` `assets_test.go:18`、`collector` `connector.go:104`、`emptyPageCounter` `body_test.go:78`。
 
 ### 7.2 运行
 
 ```powershell
-go test ./internal/datasource/connector/docmost/... -count=1 -v
+go test ./internal/ext/km/connector/docmost/... -count=1 -v
 ```
 
 单个用例：
 
 ```powershell
-go test ./internal/datasource/connector/docmost -run TestFullSyncEmitsPagesAndDeletesTrashedPages -count=1 -v
+go test ./internal/ext/km/connector/docmost -run TestFullSyncEmitsPagesAndDeletesTrashedPages -count=1 -v
 ```
 
 项目 Go 版本 `go 1.26.0`（`go.mod:3`）；全量 `make test` 会先跑 `scripts/docker-entrypoint_test.sh`（`Makefile:113-115`）。
@@ -302,7 +302,7 @@ go test ./internal/datasource/connector/docmost -run TestFullSyncEmitsPagesAndDe
 | 同步根分派 | `docmost/sync.go:68` `runSync`、`:192` `dropSpace`（防止单页选择被当整空间删除） |
 | 测试 | `docmost_test.go:94` `TestParseResourceIDs`、`:221` `fakeDocmost` |
 
-`docmost/resource.go` 为**拟新增文件，仓库中不存在**（依据：`internal/datasource/connector/docmost/` 当前目录列表无该文件）；附录不将其与已有符号混排。
+`docmost/resource.go` 为**拟新增文件，仓库中不存在**（依据：`internal/ext/km/connector/docmost/` 当前目录列表无该文件）；附录不将其与已有符号混排。
 
 推荐顺序：ID 编解码 → `parseResourceIDs` → `ListResources` → `ResolveResourceAncestors` → `runSync`/`dropSpace` → 测试。
 
@@ -383,7 +383,7 @@ go test ./internal/datasource/connector/docmost -run TestFullSyncEmitsPagesAndDe
 | 符号 | 文件路径 | 职责 |
 |---|---|---|
 | `ConnectorTypeDocmost` | `internal/types/datasource.go:47` | 类型常量 `"docmost"` |
-| `Connector` | `internal/datasource/connector/docmost/connector.go:20` | docmost 连接器实现 |
+| `Connector` | `internal/ext/km/connector/docmost/connector.go:20` | docmost 连接器实现 |
 | `NewConnector` | `docmost/connector.go:23` | 构造器 |
 | `Type` | `docmost/connector.go:26` | 返回注册类型 |
 | `Validate` / `ValidateCredentials` | `docmost/connector.go:34/54` | 连通性校验 |

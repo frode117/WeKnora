@@ -367,7 +367,7 @@ func (r *syncRun) skipEmptyPage(sp space, p page) error {
 		}
 		sc.forget(p.ID)
 	}
-	datasource.RecordEmptyPage(r.h)
+	recordEmptyPage(r.h)
 	r.emptyPages++
 	r.remember(sp, p, pageFingerprint(p.title(), ""))
 	return r.mutated()
@@ -527,7 +527,7 @@ func (r *syncRun) emitDeleted(spaceID, pageID, title string) error {
 	item := types.FetchedItem{
 		ExternalID: pageID, Title: title, IsDeleted: true, SourceResourceID: spaceID,
 		Metadata: map[string]string{
-			"channel": types.ChannelDocmost, "source_type": "docmost",
+			"channel": Channel, "source_type": "docmost",
 			"docmost_space_id": spaceID,
 		},
 	}
@@ -613,7 +613,7 @@ func (r *syncRun) failureItem(sp space, p page, err error) types.FetchedItem {
 		ExternalID: p.ID, Title: p.title(), SourceResourceID: sp.ID,
 		UpdatedAt: p.updated(),
 		Metadata: map[string]string{
-			"channel": types.ChannelDocmost, "source_type": "docmost",
+			"channel": Channel, "source_type": "docmost",
 			"docmost_space_id": sp.ID, "docmost_space_name": sp.displayName(),
 			"docmost_page_id": p.ID,
 			"error":           reasonText[code], "error_reason": reasonText[code],
@@ -633,7 +633,7 @@ func (r *syncRun) pageItem(sp space, p page, content string) types.FetchedItem {
 		UpdatedAt:        p.updated(),
 		SourceResourceID: sp.ID,
 		Metadata: map[string]string{
-			"channel":                 types.ChannelDocmost,
+			"channel":                 Channel,
 			"source_type":             "docmost",
 			"docmost_space_id":        sp.ID,
 			"docmost_space_name":      sp.displayName(),

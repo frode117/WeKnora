@@ -10,6 +10,26 @@ import (
 	"github.com/Tencent/WeKnora/internal/types"
 )
 
+// ConnectorType is the registry key and the knowledge channel for Docmost.
+// Both live here rather than in internal/types so upstream files stay untouched.
+const (
+	ConnectorType = "docmost"
+	Channel       = "docmost"
+)
+
+// emptyPageRecorder is an optional StreamHandler capability. The service's
+// streaming handler implements it so a skipped body-less page is counted as
+// skipped instead of vanishing from the run total.
+type emptyPageRecorder interface {
+	RecordEmptyPage()
+}
+
+func recordEmptyPage(h datasource.StreamHandler) {
+	if r, ok := h.(emptyPageRecorder); ok {
+		r.RecordEmptyPage()
+	}
+}
+
 var (
 	_ datasource.Connector                     = (*Connector)(nil)
 	_ datasource.FullStreamingConnector        = (*Connector)(nil)
@@ -23,7 +43,7 @@ type Connector struct{}
 func NewConnector() *Connector { return &Connector{} }
 
 // Type returns the registered connector type.
-func (*Connector) Type() string { return types.ConnectorTypeDocmost }
+func (*Connector) Type() string { return ConnectorType }
 
 // IsolatesItemIngestFailures reports that Docmost pages are tracked one by one,
 // so a page the account cannot read does not block the rest of the space.
