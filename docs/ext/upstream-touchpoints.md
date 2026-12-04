@@ -14,10 +14,20 @@
 
 已不再修改：`internal/types/datasource.go`、`internal/types/knowledge.go`、`internal/datasource/connector.go`（Docmost 的类型常量与元数据已移入 `internal/ext/km`，元数据在 `init()` 中写入 `ConnectorMetadataRegistry`）。
 
-## 前端（尚未整理）
+## 前端
 
-`DataSourceEditorDialog.vue`（约 100 行 Docmost 分支）、`datasourceIcons.ts`、`KnowledgeBase.vue`、`DocumentListView.vue`、`DocumentCardView.vue`、`doc-content.vue`、`DocumentInfo.vue`、各语言 `datasource.ts` / `knowledge.ts`、`localeKeyAudit.test.ts`、图标资源。
-这些文件上游更新频繁，合并时需人工检查。
+Docmost 的表单字段、校验与设置面板已移到 `frontend/src/ext/km/`（`docmost.ts`、`DocmostSettings.vue`）。
+
+| 文件 | 改动 |
+|---|---|
+| `views/knowledge/settings/DataSourceEditorDialog.vue` | 约 19 行：1 个 import 区块、connectorDefs 中 1 行、凭据校验 5 行、选择校验 4 行、模板中 1 个组件。提示文案必须保留字面量 `t('datasource.docmost.…')`，i18n 裁剪审计只识别字面量 |
+| `views/knowledge/settings/datasourceIcons.ts` | 1 行 import + 1 行映射 |
+| `views/knowledge/KnowledgeBase.vue`、`components/DocumentListView.vue`、`components/DocumentCardView.vue`、`components/doc-content.vue`、`views/chat/components/tool-results/DocumentInfo.vue` | 各 1 行渠道名称 |
+| `i18n/locales/*/datasource.ts`、`knowledge.ts`（6 种语言） | Docmost 文案；`localeKeyAudit.test.ts` 要求所有语言键一致，不能只写部分语言 |
+| `i18n/localeKeyAudit.test.ts` | 1 个 Docmost 测试用例 |
+| `assets/img/datasource-docmost.*` | 新增图标 |
+
+合并上游后若这些文件冲突，保留上游内容后重新加上述行即可。
 
 ## GitLab
 
