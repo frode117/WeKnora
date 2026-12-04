@@ -290,8 +290,9 @@ Docmost 在共享文件里的改动：
 - 采用进程内隔离；**不向上游提交**，只在本地分支 `feat/km-ext` 维护；本阶段范围只含 Docmost 与 GitLab，SFTP、Outlook 等暂不开发。
 - GitLab 使用上游版本，不修改。
 - 已完成 Docmost 结构整理（后端）：包移至 `internal/ext/km/connector/docmost/`，类型常量与元数据移入扩展包，上游文件改动由 7 个（68 行）降到 3 个（约 11 行），详见 `docs/ext/upstream-touchpoints.md`；新增 `scripts/km-verify.sh`（构建、vet、测试、触点检查，已通过）。
-- 上游同步已核对：`upstream/main` 领先 21 个提交，无 Docmost / SFTP connector，试合并无冲突（仅 `container.go` 1 行等少量改动）。
-- 未完成：前端整理（见下）、隔离回归测试固化为集成测试、真实合并演练。
+- 合并演练已完成：`upstream/main`（领先 23 个提交，无 Docmost / SFTP connector）合并进 `feat/km-ext`，无冲突，`scripts/km-verify.sh` 通过。
+- 前端整理已完成：Docmost 的表单、校验、设置面板移到 `frontend/src/ext/km/`，`DataSourceEditorDialog.vue` 的改动由约 100 行降到约 19 行；`vue-tsc`、相关测试 54/54、`vite build` 通过。其余前端文件仅各 1 行。
+- 未完成：隔离回归测试固化为集成测试。
 - 因不向上游提交，§8.2 目标 3、§8.4 的"上游贡献"条、§8.8 中"上游拒绝补丁"一项不再适用；去重能力改为 fork 内的 `km.SourceIdentityDedupe`。
 
 ### 8.2 目标

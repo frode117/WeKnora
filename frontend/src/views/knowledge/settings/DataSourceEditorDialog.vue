@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DocmostSettings from '@/ext/km/DocmostSettings.vue'
+import { docmostConnectorDef, docmostCredentialsValid } from '@/ext/km/docmost'
 import { ref, computed, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
@@ -238,44 +240,6 @@ const dingtalkIncludeUploadedFiles = computed({
   get: () => form.value.config.settings?.include_uploaded_files === true,
   set: (on: boolean) => {
     form.value.config.settings = { ...form.value.config.settings, include_uploaded_files: on }
-  },
-})
-
-// Docmost folder_mode is a naming choice, not a content filter: only the
-// suggested file name (and therefore the folder a document lands in) changes,
-// so the getter reports the connector default ("none") for rows created before
-// the control existed, and writes only when the user picks a mode.
-const docmostFolderMode = computed({
-  get: () => form.value.config.settings?.folder_mode || 'none',
-  set: (mode: string) => {
-    form.value.config.settings = { ...form.value.config.settings, folder_mode: mode }
-  },
-})
-
-// Where the Markdown body comes from. "markdown" asks Docmost to render it (no
-// export permission needed); "export" uses the export API, which writes an
-// export audit entry per page; "local" converts ProseMirror JSON locally.
-const docmostParseMode = computed({
-  get: () => form.value.config.settings?.parse_mode || 'markdown',
-  set: (mode: string) => {
-    form.value.config.settings = { ...form.value.config.settings, parse_mode: mode }
-  },
-})
-
-const docmostIncludeArchived = computed({
-  get: () => form.value.config.settings?.include_archived === true,
-  set: (on: boolean) => {
-    form.value.config.settings = { ...form.value.config.settings, include_archived: on }
-  },
-})
-
-// Images are synced by default; only an explicit "false" turns them off, so a
-// data source created before this control existed keeps the connector default
-// instead of rendering as switched off.
-const docmostInlineImages = computed({
-  get: () => form.value.config.settings?.inline_images !== false,
-  set: (on: boolean) => {
-    form.value.config.settings = { ...form.value.config.settings, inline_images: on }
   },
 })
 
@@ -867,20 +831,7 @@ const connectorDefs = computed<ConnectorDef[]>(() => [
       { key: 'app_password', labelKey: 'datasource.nextcloud.appPassword', placeholder: '', secret: true, hintKey: 'datasource.nextcloud.appPasswordHint' },
     ],
   },
-  {
-    // Docmost. Password auth (email + password) is the only login the open
-    // source edition exposes — its API-key issuing endpoint is EE-only — and
-    // api_key is accepted for a deployment that already has one.
-    type: 'docmost', available: true,
-    docUrl: 'https://docmost.com/docs/',
-    permissionDocUrl: '', permissionPageUrl: '', requiredPermissions: [],
-    fields: [
-      { key: 'base_url', labelKey: 'datasource.docmost.baseUrl', placeholder: 'https://docmost.example.com', hintKey: 'datasource.docmost.baseUrlHint' },
-      { key: 'email', labelKey: 'datasource.docmost.email', placeholder: 'sync-bot@example.com', optional: true, hintKey: 'datasource.docmost.emailHint' },
-      { key: 'password', labelKey: 'datasource.docmost.password', placeholder: '', secret: true, optional: true },
-      { key: 'api_key', labelKey: 'datasource.docmost.apiKey', placeholder: '', secret: true, optional: true, hintKey: 'datasource.docmost.apiKeyHint' },
-    ],
-  },
+  docmostConnectorDef,
 ])
 
 
@@ -1457,15 +1408,8 @@ function validateStep1Fields(): boolean {
       return false
     }
   }
-  // Docmost accepts either an API key or an email/password pair. Both shapes are
-  // optional on their own, so the pair is validated as a whole. Existing rows in
-  // edit mode returned earlier and are never blocked here.
   if (form.value.type === 'docmost') {
-    const credentials = form.value.config.credentials
-    const hasApiKey = String(credentials.api_key || '').trim() !== ''
-    const hasPassword = String(credentials.email || '').trim() !== '' &&
-      String(credentials.password || '').trim() !== ''
-    if (!hasApiKey && !hasPassword) {
+    if (!docmostCredentialsValid(form.value.config.credentials)) {
       MessagePlugin.warning(t('datasource.docmost.credentialsRequired'))
       return false
     }
@@ -1506,8 +1450,6 @@ async function nextStep() {
     MessagePlugin.warning(t('datasource.nextcloud.selectionRequired'))
     return
   }
-  // Docmost binds a cursor to the selected spaces, so syncing nothing would make
-  // the data source a no-op.
   if (step.value === 2 && form.value.type === 'docmost' && selectedResourceIds.value.length === 0) {
     MessagePlugin.warning(t('datasource.docmost.selectionRequired'))
     return
@@ -2143,36 +2085,10 @@ const drawerConfirmText = computed(() => {
       <p class="form-desc">{{ t('datasource.nextcloud.extensionsHint') }}</p>
     </section>
 
-    <section v-if="step === 1 && form.type === 'docmost'" class="setting-drawer__section">
-      <div class="form-item">
-        <label class="form-label">{{ t('datasource.docmost.parseMode') }}</label>
-        <t-select v-model="docmostParseMode" :clearable="false">
-          <t-option value="markdown" :label="t('datasource.docmost.parseModeMarkdown')" />
-          <t-option value="export" :label="t('datasource.docmost.parseModeExport')" />
-          <t-option value="local" :label="t('datasource.docmost.parseModeLocal')" />
-        </t-select>
-        <p class="form-desc">{{ t('datasource.docmost.parseModeHint') }}</p>
-      </div>
-      <div class="form-item">
-        <label class="form-label">{{ t('datasource.docmost.folderMode') }}</label>
-        <t-select v-model="docmostFolderMode" :clearable="false">
-          <t-option value="none" :label="t('datasource.docmost.folderModeNone')" />
-          <t-option value="space" :label="t('datasource.docmost.folderModeSpace')" />
-          <t-option value="tree" :label="t('datasource.docmost.folderModeTree')" />
-        </t-select>
-        <p class="form-desc">{{ t('datasource.docmost.folderModeHint') }}</p>
-      </div>
-      <div class="form-item">
-        <label class="form-label">{{ t('datasource.docmost.includeArchived') }}</label>
-        <t-switch v-model="docmostIncludeArchived" />
-        <p class="form-desc">{{ t('datasource.docmost.includeArchivedHint') }}</p>
-      </div>
-      <div class="form-item">
-        <label class="form-label">{{ t('datasource.docmost.inlineImages') }}</label>
-        <t-switch v-model="docmostInlineImages" />
-        <p class="form-desc">{{ t('datasource.docmost.inlineImagesHint') }}</p>
-      </div>
-    </section>
+    <DocmostSettings
+      v-if="step === 1 && form.type === 'docmost'"
+      v-model:settings="form.config.settings"
+    />
 
     <!-- Step 2: Select resources -->
     <section v-if="step === 2" class="setting-drawer__section ds-resource-section">
