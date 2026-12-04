@@ -66,7 +66,6 @@ import (
 	"github.com/Tencent/WeKnora/internal/datasource"
 	confluenceConnector "github.com/Tencent/WeKnora/internal/datasource/connector/confluence"
 	dingtalkConnector "github.com/Tencent/WeKnora/internal/datasource/connector/dingtalk"
-	docmostConnector "github.com/Tencent/WeKnora/internal/datasource/connector/docmost"
 	"github.com/Tencent/WeKnora/internal/datasource/connector/feishu/core"
 	"github.com/Tencent/WeKnora/internal/datasource/connector/feishu/drive"
 	"github.com/Tencent/WeKnora/internal/datasource/connector/feishu/wiki"
@@ -78,6 +77,7 @@ import (
 	seafileConnector "github.com/Tencent/WeKnora/internal/datasource/connector/seafile"
 	yuqueConnector "github.com/Tencent/WeKnora/internal/datasource/connector/yuque"
 	"github.com/Tencent/WeKnora/internal/event"
+	"github.com/Tencent/WeKnora/internal/ext/km"
 	"github.com/Tencent/WeKnora/internal/handler"
 	"github.com/Tencent/WeKnora/internal/handler/session"
 	imPkg "github.com/Tencent/WeKnora/internal/im"
@@ -2146,9 +2146,7 @@ func initConnectorRegistry() (*datasource.ConnectorRegistry, error) {
 	if err := registry.Register(nextcloudConnector.NewConnector()); err != nil {
 		errs = errors.Join(errs, fmt.Errorf("register nextcloud connector: %w", err))
 	}
-	if err := registry.Register(docmostConnector.NewConnector()); err != nil {
-		errs = errors.Join(errs, fmt.Errorf("register docmost connector: %w", err))
-	}
+	errs = errors.Join(errs, km.RegisterConnectors(registry)) // fork extension
 
 	// Future connectors will be registered here:
 	// if err := registry.Register(githubConnector.NewConnector()); err != nil { ... }

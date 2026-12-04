@@ -35,7 +35,7 @@ WeKnora 现在可以把 Docmost 空间作为知识库数据源接入：选空间
 
 ## 2. 交付内容
 
-### 2.1 后端：`internal/datasource/connector/docmost/`
+### 2.1 后端：`internal/ext/km/connector/docmost/`
 
 8 个实现文件 + 3 个测试文件：
 
@@ -266,7 +266,7 @@ Docmost 里大量页面是**容器页**：只放一个“子页面列表”块�
 ```bash
 go build ./...                                                    # 通过
 go vet ./internal/datasource/... ./internal/application/service/  # 通过
-go test ./internal/datasource/connector/docmost/                  # 通过
+go test ./internal/ext/km/connector/docmost/                  # 通过
 go test ./internal/application/service/ -run 'DataSource|Sync'     # 通过
 ```
 

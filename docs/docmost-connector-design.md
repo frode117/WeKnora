@@ -93,7 +93,7 @@
 
 ### 3.1 目录结构
 
-`internal/datasource/connector/docmost/` 下 8 个实现文件（`connector` / `types` / `client` / `sync` / `assets` / `cursor` / `markdown` / `errors`）+ 3 个测试文件，职责与行号见《落地说明》§2.1（文件级）与《实现说明》附录（符号级）。
+`internal/ext/km/connector/docmost/` 下 8 个实现文件（`connector` / `types` / `client` / `sync` / `assets` / `cursor` / `markdown` / `errors`）+ 3 个测试文件，职责与行号见《落地说明》§2.1（文件级）与《实现说明》附录（符号级）。
 
 ### 3.2 配置模型
 

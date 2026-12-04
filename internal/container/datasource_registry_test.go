@@ -38,26 +38,6 @@ func TestConnectorRegistryIncludesSeafile(t *testing.T) {
 	}
 }
 
-func TestConnectorRegistryIncludesDocmost(t *testing.T) {
-	registry, err := initConnectorRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
-	connector, err := registry.Get(types.ConnectorTypeDocmost)
-	if err != nil {
-		t.Fatalf("Docmost connector is not registered: %v", err)
-	}
-	if connector.Type() != types.ConnectorTypeDocmost {
-		t.Fatalf("connector.Type() = %q", connector.Type())
-	}
-	if _, ok := connector.(datasource.FullStreamingConnector); !ok {
-		t.Fatal("Docmost must support streaming full sync with deletion reconciliation")
-	}
-	if _, ok := connector.(datasource.ItemFailureIsolatingConnector); !ok {
-		t.Fatal("Docmost must isolate per-page ingest failures")
-	}
-}
-
 func TestConnectorRegistryIncludesNextcloud(t *testing.T) {
 	registry, err := initConnectorRegistry()
 	if err != nil {

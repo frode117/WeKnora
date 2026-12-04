@@ -26,7 +26,7 @@ func allowTestServer(t *testing.T) {
 
 func testConfig(baseURL string) *types.DataSourceConfig {
 	return &types.DataSourceConfig{
-		Type: types.ConnectorTypeDocmost,
+		Type: ConnectorType,
 		Credentials: map[string]any{
 			"base_url": baseURL, "email": "bot@example.com", "password": "secret",
 		},
@@ -367,7 +367,7 @@ func TestFullSyncEmitsPagesAndDeletesTrashedPages(t *testing.T) {
 	if home.URL != fake.server.URL+"/s/docs/p/p1" {
 		t.Fatalf("URL = %q", home.URL)
 	}
-	if home.SourceResourceID != "space-1" || home.Metadata["channel"] != types.ChannelDocmost {
+	if home.SourceResourceID != "space-1" || home.Metadata["channel"] != Channel {
 		t.Fatalf("resource/channel metadata = %+v", home.Metadata)
 	}
 	if fake.loginAt != 1 {

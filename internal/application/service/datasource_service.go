@@ -1373,21 +1373,15 @@ type streamSyncHandler struct {
 	unchangedItems int
 }
 
-var (
-	_ datasource.UnchangedItemRecorder = (*streamSyncHandler)(nil)
-	_ datasource.EmptyPageRecorder     = (*streamSyncHandler)(nil)
-)
+var _ datasource.UnchangedItemRecorder = (*streamSyncHandler)(nil)
 
 // RecordUnchanged marks one in-scope item as verified unchanged via cursor.
 func (h *streamSyncHandler) RecordUnchanged() {
 	h.unchangedItems++
 }
 
-// RecordEmptyPage marks one in-scope item the connector skipped because the
-// source has no indexable body for it (a container page that only lists its
-// children). Counting it as processed keeps the run total equal to the number
-// of source items walked, and as skipped so the sync log explains why fewer
-// documents exist than the source has pages.
+// RecordEmptyPage counts an in-scope item the connector skipped because the
+// source has no indexable body for it (fork extension, used by Docmost).
 func (h *streamSyncHandler) RecordEmptyPage() {
 	h.result.Total++
 	h.result.Skipped++

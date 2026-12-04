@@ -39,7 +39,6 @@ const (
 	ChannelIMA              = "ima"               // Tencent IMA (ima.qq.com)
 	ChannelSeafile          = "seafile"           // Seafile
 	ChannelNextcloud        = "nextcloud"         // Nextcloud
-	ChannelDocmost          = "docmost"           // Docmost wiki
 )
 
 // Knowledge parse status constants
